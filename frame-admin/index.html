@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex, nofollow">
+<title>Photo Frame Admin</title>
+<style>
+/* VOICE: kyle.fish's own: calm, friendly, practical.
+   IDEA: a phone-first control panel for the photo frame, matching the portfolio's look.
+   PICTURE: the editor's live preview of the photo on the 800x480 frame.
+   COLOUR and TYPE: mint ground #f0f7f4, white cards, teal #2d5a5e, ink #142223; Segoe UI, as on kyle.fish.
+   LAYOUT: white header with mint rule, one column of cards, max 760px. */
+:root{color-scheme:light dark;
+--bg:light-dark(#f0f7f4,#0e1819);--card:light-dark(#ffffff,#152325);--soft:light-dark(#f8fdfb,#1a2c2e);
+--line:light-dark(#d4e8e0,#27403f);--ink:light-dark(#142223,#e8f1ee);--body:light-dark(#2d3748,#c9d6d3);
+--teal:light-dark(#2d5a5e,#7cc0b9);--teal-btn:#2d5a5e;--muted:light-dark(#4a6466,#9fb5b2);
+--tag:light-dark(#d4e8e0,#23403e);--warn:light-dark(#8a4b00,#f2b46b);--warnbg:light-dark(#fff4e5,#3a2a14);
+--red:light-dark(#b42318,#f19a92)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{margin:0;padding:0;box-sizing:border-box;min-width:0}
+body{font-family:'Segoe UI',Tahoma,Geneva,Verdana,sans-serif;color:var(--body);line-height:1.6;background:var(--bg);overflow-x:clip}
+#dots{position:fixed;inset:0;width:100%;height:100%;z-index:-1;pointer-events:none}
+.container{max-width:760px;margin:0 auto;padding:0 16px}
+header{padding:44px 0 30px;text-align:center;background:var(--card);border-bottom:2px solid var(--line)}
+h1{font-size:2.2em;line-height:1.15;color:var(--ink)}
+.subtitle{font-size:1.1em;color:var(--teal);margin-top:6px}
+.pills{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:18px}
+.tag{background:var(--tag);color:var(--ink);padding:4px 14px;border-radius:20px;font-size:.9em;font-weight:600}
+main{padding:28px 0 20px;display:flex;flex-direction:column;gap:22px}
+.card{background:var(--card);padding:24px;border-radius:15px;border:1px solid var(--line);box-shadow:0 5px 20px rgba(20,34,35,.1)}
+.card h2{font-size:1.35em;color:var(--ink);margin-bottom:6px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.hint{font-size:.92em;color:var(--muted)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:10px 20px;border-radius:8px;border:0;background:var(--teal-btn);color:#fff;font:inherit;font-weight:600;cursor:pointer;text-decoration:none;transition:background .3s,box-shadow .3s}
+.btn:hover{background:#142223;box-shadow:0 4px 12px rgba(20,34,35,.3)}
+.btn.ghost{background:transparent;color:var(--ink);border:2px solid var(--teal);border-radius:25px}
+.btn.ghost:hover{background:var(--teal-btn);color:#fff;box-shadow:none}
+.btn.danger{background:transparent;color:var(--red);border:2px solid currentColor}
+.btn.danger.armed{background:var(--red);color:var(--card)}
+.btn.sm{min-height:44px;padding:6px 14px;font-size:.92em}
+:focus-visible{outline:3px solid var(--teal);outline-offset:2px}
+.notice{background:var(--soft);border-left:0;font-size:.95em}
+.notice strong{color:var(--ink)}
+.drop{margin-top:16px;border:2px dashed var(--line);border-radius:12px;padding:22px;text-align:center;background:var(--soft);transition:border-color .2s}
+.drop.over{border-color:var(--teal)}
+.drop input{position:absolute;width:1px;height:1px;opacity:0}
+.drop .btn{font-size:1.05em;padding:12px 26px}
+.drop p{margin-top:10px}
+#progress{list-style:none;margin-top:12px;display:flex;flex-direction:column;gap:6px;font-size:.92em}
+#progress li{display:flex;justify-content:space-between;gap:10px;padding:6px 12px;border-radius:8px;background:var(--soft)}
+#progress .ok{color:var(--teal);font-weight:600;white-space:nowrap}
+.list{list-style:none;margin-top:14px;display:flex;flex-direction:column;gap:8px}
+.row{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:center;padding:8px;border-radius:12px;background:var(--soft);border:1px solid transparent}
+.row.hidden .thumb{opacity:.45}
+.row.flash{border-color:var(--teal)}
+.open{display:contents;cursor:pointer}
+.open button{all:unset}
+.thumb{width:84px;aspect-ratio:5/3;border-radius:8px;background-size:cover;background-position:center;cursor:pointer;border:0}
+.meta{cursor:pointer;background:none;border:0;text-align:left;font:inherit;color:inherit;min-height:44px;display:flex;flex-direction:column;justify-content:center}
+.meta b{color:var(--ink);font-weight:600;font-size:.95em}
+.meta span{font-size:.88em;color:var(--muted);display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical;overflow:hidden}
+.badges{display:flex;gap:6px;flex-wrap:wrap;margin-top:2px}
+.badge{font-size:.75em;font-weight:600;padding:1px 9px;border-radius:20px;background:var(--tag);color:var(--ink)}
+.badge.warn{background:var(--warnbg);color:var(--warn)}
+.moves{display:flex;flex-direction:column;gap:2px}
+.icon{width:44px;height:36px;display:grid;place-items:center;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--teal);cursor:pointer}
+.icon:disabled{opacity:.35;cursor:default}
+.num{font-size:.75em;color:var(--muted);font-weight:600;text-align:center}
+.field{display:flex;flex-direction:column;gap:6px;font-weight:600;color:var(--ink);font-size:.92em}
+.field input,.field textarea,.field select{font:inherit;font-size:16px;font-weight:400;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px 12px;min-height:44px;width:100%}
+.field textarea{resize:vertical;min-height:84px}
+.field small{font-weight:400;color:var(--muted)}
+.check{display:flex;gap:10px;align-items:flex-start;font-size:.95em;color:var(--ink);cursor:pointer}
+.check input{width:22px;height:22px;margin-top:2px;accent-color:#2d5a5e}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px;margin-top:14px}
+dialog{border:0;border-radius:15px;padding:0;width:min(640px,calc(100vw - 20px));max-height:calc(100dvh - 20px);background:var(--card);color:var(--body);box-shadow:0 20px 60px rgba(0,0,0,.35);margin:auto}
+dialog::backdrop{background:rgba(14,24,25,.55)}
+.dlg{padding:18px;display:flex;flex-direction:column;gap:14px}
+.dlg-head{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.dlg-head h3{color:var(--ink);font-size:1.2em}
+.frame{container-type:inline-size;position:relative;aspect-ratio:5/3;border-radius:10px;overflow:hidden;background:#0b0b0c center/cover no-repeat;box-shadow:0 0 0 6px #1b1b1d}
+.frame .blur{position:absolute;inset:-8%;background:inherit;background-size:cover;filter:blur(18px) brightness(.55)}
+.frame img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+.frame img.fill{object-fit:cover}
+.frame .scrim{position:absolute;inset:auto 0 0 0;height:46%;background:linear-gradient(to top,rgba(8,8,10,.82),rgba(8,8,10,.5) 50%,rgba(8,8,10,0))}
+.cap{position:absolute;left:4.5cqw;right:4.5cqw;bottom:3.5cqw;color:#fff;display:flex;flex-direction:column;gap:1.25cqw}
+.cap .d{font-family:Georgia,'Times New Roman',serif;font-style:italic;font-size:3.75cqw;line-height:1.2;max-width:80cqw;overflow-wrap:anywhere}
+.cap .m{display:flex;align-items:center;gap:1.75cqw;font-size:1.9cqw;font-weight:600;color:rgba(255,255,255,.9);flex-wrap:wrap}
+.cap .m i{width:.5cqw;height:.5cqw;min-width:3px;min-height:3px;border-radius:50%;background:rgba(255,255,255,.6)}
+.frame .hid{position:absolute;top:10px;left:10px;background:rgba(0,0,0,.7);color:#fff;font-size:.8em;font-weight:600;padding:2px 10px;border-radius:20px}
+.actions{display:flex;flex-wrap:wrap;gap:8px}
+.actions .btn{flex:1 1 auto}
+.warnbox{background:var(--warnbg);color:var(--warn);padding:10px 14px;border-radius:8px;font-size:.9em}
+footer{text-align:center;padding:30px 0;background:var(--card);border-top:2px solid var(--line);color:var(--teal);margin-top:20px;font-size:.92em}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%) translateY(30px);opacity:0;background:#142223;color:#fff;padding:10px 18px;border-radius:25px;font-weight:600;font-size:.92em;transition:.3s;pointer-events:none;max-width:calc(100vw - 32px);text-align:center}
+#toast.show{opacity:1;transform:translateX(-50%)}
+@media(max-width:520px){h1{font-size:1.8em}.card{padding:18px}.thumb{width:68px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<canvas id="dots" aria-hidden="true"></canvas>
+
+<header>
+  <div class="container">
+    <h1>Photo Frame</h1>
+    <p class="subtitle">Send photos and captions to the frame at work</p>
+    <div class="pills"><span class="tag" id="count">0 photos</span><span class="tag">Demo mode</span><span class="tag" id="synced">Frame checks every minute</span></div>
+  </div>
+</header>
+
+<main class="container">
+  <section class="card notice" aria-label="About this demo">
+    <p><strong>This is a demo.</strong> Everything works on this page, including picking real photos from your phone, but nothing leaves your browser and changes are gone when you reload. The real version saves each change to your private <strong>frame-photos</strong> repo on GitHub.</p>
+  </section>
+
+  <section class="card" aria-labelledby="up-h">
+    <h2 id="up-h">Add photos</h2>
+    <p class="hint">The date and time come from each photo. Photos are shrunk to 1600px and their GPS data is removed before upload.</p>
+    <div class="drop" id="drop">
+      <label class="btn" for="file">
+        <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+        Choose photos
+      </label>
+      <input id="file" type="file" accept="image/jpeg,image/png,image/webp,image/heic" multiple>
+      <p class="hint">or drop them here · you can add captions afterwards</p>
+    </div>
+    <ul id="progress" aria-live="polite"></ul>
+  </section>
+
+  <section class="card" aria-labelledby="list-h">
+    <h2 id="list-h">Play order <button class="btn ghost sm" id="sortBtn" type="button">Sort by date</button></h2>
+    <p class="hint">The frame plays top to bottom, then starts again. New photos slot in by date. Tap a photo to edit its caption.</p>
+    <ol class="list" id="list"></ol>
+  </section>
+
+  <section class="card" aria-labelledby="set-h">
+    <h2 id="set-h">Frame settings</h2>
+    <div class="grid2">
+      <label class="field">Seconds per photo
+        <select id="secs"><option>10</option><option>15</option><option selected>20</option><option>30</option><option>60</option><option>120</option></select>
+      </label>
+      <div class="field">New photos
+        <label class="check"><input type="checkbox" id="jump" checked> Show new photos next, then carry on in order</label>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer><div class="container"><p>kyle.fish · frame admin</p></div></footer>
+
+<dialog id="dlg" aria-labelledby="dlg-h">
+  <form class="dlg" id="form" method="dialog">
+    <div class="dlg-head"><h3 id="dlg-h">Edit photo</h3><button class="icon" type="button" id="close" aria-label="Close"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+    <div class="frame" id="frame" aria-label="Preview on the frame" role="img"></div>
+    <p class="hint">Preview of how it will look on the frame.</p>
+    <div id="dateWarn" class="warnbox" hidden>No date was stored in this photo, so the upload time was used. Please check it.</div>
+    <label class="field">Date and time taken <small>Israel time</small><input type="datetime-local" id="fDate" required></label>
+    <label class="field">Location <small>optional</small><input type="text" id="fLoc" maxlength="60" placeholder="e.g. Jaffa Port, Tel Aviv" autocomplete="off"></label>
+    <label class="field">Description <small>optional</small><textarea id="fDesc" maxlength="140" placeholder="What's happening here?"></textarea></label>
+    <div class="actions">
+      <button class="btn" type="submit" id="save">Save</button>
+      <button class="btn ghost" type="button" id="hide">Hide</button>
+      <button class="btn danger" type="button" id="del">Delete</button>
+    </div>
+  </form>
+</dialog>
+
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script>
+{
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+// Sample photos (drawn stand-ins). Dates are local Israel time, "YYYY-MM-DDTHH:MM".
+let photos = [
+  {id:1, bg:'linear-gradient(#5a7d5a,#a9c29a 60%,#6b8a5c)', date:'2026-12-18T11:20', loc:'Ben Gurion Airport', desc:'Landed!', hidden:false},
+  {id:2, bg:'linear-gradient(#2b3a67,#e2876a 55%,#2a3555)', date:'2026-12-19T17:12', loc:'Jaffa Port, Tel Aviv', desc:'Sunset from the old port. Grabbed fresh bread on the walk back.', hidden:false},
+  {id:3, bg:'linear-gradient(#e7d7c1,#c79f72)', date:'2026-12-20T13:14', loc:'', desc:'', hidden:false},
+  {id:4, bg:'linear-gradient(#1e3a5f,#4f86b0)', date:'2026-12-20T19:58', loc:'Dead Sea', desc:'Floating!', hidden:false},
+  {id:5, bg:'linear-gradient(#7a8b6a,#c3cfa8)', date:'2026-12-21T08:30', loc:'', desc:'', hidden:true},
+  {id:6, bg:'linear-gradient(#3f7fb8,#bcd8e8 55%,#b0703e)', date:'2026-12-21T09:47', loc:'', desc:'', hidden:false},
+  {id:7, bg:'linear-gradient(#d9c3a0,#b39470)', date:'2026-12-23T14:05', loc:'Old City, Jerusalem', desc:'', hidden:false, noExif:true}
+];
+let nextId = 100, editing = null, flashId = null;
+
+const fmt = new Intl.DateTimeFormat('en-US', {weekday:'short', month:'short', day:'numeric', year:'numeric', hour:'numeric', minute:'2-digit'});
+function nice(d) { // d is a wall-clock string, shown exactly as stored
+  const [y,m,day,h,mi] = d.split(/[-T:]/).map(Number);
+  return fmt.format(new Date(y, m-1, day, h, mi)).replace(/, (\d{1,2}:)/, ' · $1').replace(/,(?= \d{4})/, ',');
+}
+function israelNow(ms) { // any timestamp -> Israel wall-clock string
+  const p = Object.fromEntries(new Intl.DateTimeFormat('en-CA', {timeZone:'Asia/Jerusalem', year:'numeric', month:'2-digit', day:'2-digit', hour:'2-digit', minute:'2-digit', hourCycle:'h23'}).formatToParts(new Date(ms)).map((x) => [x.type, x.value]));
+  return `${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}`;
+}
+const bgOf = (p) => p.src ? `url("${p.src}")` : p.bg;
+
+function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('show'), 2600); }
+
+function render() {
+  const shown = photos.filter((p) => !p.hidden).length;
+  $('#count').textContent = `${photos.length} photos${photos.length - shown ? ` · ${photos.length - shown} hidden` : ''}`;
+  $('#list').innerHTML = photos.map((p, i) => {
+    const text = [p.loc, p.desc].filter(Boolean).join(' · ');
+    const badges = (p.hidden ? '<span class="badge">Hidden</span>' : '') + (p.noExif ? '<span class="badge warn">Check date</span>' : '');
+    return `<li class="row${p.hidden ? ' hidden' : ''}${p.id === flashId ? ' flash' : ''}" data-id="${p.id}">
+      <button class="thumb" type="button" data-open="${p.id}" style="background-image:${esc(bgOf(p))}" aria-label="Edit photo ${i + 1}"></button>
+      <button class="meta" type="button" data-open="${p.id}"><b>${esc(nice(p.date))}</b><span>${text ? esc(text) : 'No caption · date only'}</span>${badges ? `<span class="badges">${badges}</span>` : ''}</button>
+      <div class="moves">
+        <button class="icon" type="button" data-up="${p.id}" aria-label="Move earlier" ${i === 0 ? 'disabled' : ''}><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 15l6-6 6 6"/></svg></button>
+        <button class="icon" type="button" data-down="${p.id}" aria-label="Move later" ${i === photos.length - 1 ? 'disabled' : ''}><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></button>
+      </div></li>`;
+  }).join('') || '<li class="hint">No photos yet. Add some above.</li>';
+}
+
+function move(id, how) {
+  const i = photos.findIndex((p) => p.id === id); if (i < 0) return;
+  const [p] = photos.splice(i, 1);
+  const to = how === 'up' ? Math.max(0, i - 1) : Math.min(photos.length, i + 1);
+  photos.splice(to, 0, p); flashId = id; render();
+}
+function insertByDate(p) { // before the first photo taken later
+  const i = photos.findIndex((q) => q.date > p.date);
+  photos.splice(i < 0 ? photos.length : i, 0, p);
+}
+
+// ---- Editor ----
+const dlg = $('#dlg');
+function openEditor(id) {
+  editing = photos.find((p) => p.id === id); if (!editing) return;
+  $('#fDate').value = editing.date; $('#fLoc').value = editing.loc; $('#fDesc').value = editing.desc;
+  $('#dateWarn').hidden = !editing.noExif;
+  $('#hide').textContent = editing.hidden ? 'Show on frame' : 'Hide';
+  disarm(); preview();
+  dlg.showModal ? dlg.showModal() : dlg.setAttribute('open', '');
+}
+function preview() {
+  const f = $('#frame'), loc = $('#fLoc').value.trim(), desc = $('#fDesc').value.trim(), d = $('#fDate').value || editing.date;
+  f.style.backgroundImage = bgOf(editing);
+  const img = editing.src ? `<div class="blur"></div><img src="${esc(editing.src)}" alt="" class="${editing.landscape ? 'fill' : ''}">` : '';
+  const pin = '<svg aria-hidden="true" width="1em" height="1em" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>';
+  f.innerHTML = `${img}<div class="scrim"></div>${editing.hidden ? '<span class="hid">Hidden from frame</span>' : ''}
+    <div class="cap">${desc ? `<p class="d">${esc(desc)}</p>` : ''}<div class="m">${loc ? `<span style="display:flex;align-items:center;gap:.6em">${pin}${esc(loc)}</span><i></i>` : ''}<span>${esc(nice(d))}</span></div></div>`;
+  f.setAttribute('aria-label', `Preview: ${[desc, loc, nice(d)].filter(Boolean).join(', ')}`);
+}
+function closeEditor() { dlg.close ? dlg.close() : dlg.removeAttribute('open'); editing = null; render(); }
+function disarm() { const b = $('#del'); b.classList.remove('armed'); b.textContent = 'Delete'; }
+
+$('#form').addEventListener('submit', (e) => {
+  e.preventDefault(); if (!editing) return;
+  const d = $('#fDate').value;
+  if (d && d !== editing.date) { editing.date = d; editing.noExif = false; }
+  editing.loc = $('#fLoc').value.trim(); editing.desc = $('#fDesc').value.trim();
+  flashId = editing.id; closeEditor(); toast('Saved · demo, nothing uploaded');
+});
+['#fDate', '#fLoc', '#fDesc'].forEach((s) => $(s).addEventListener('input', preview));
+$('#close').addEventListener('click', closeEditor);
+$('#hide').addEventListener('click', () => { editing.hidden = !editing.hidden; $('#hide').textContent = editing.hidden ? 'Show on frame' : 'Hide'; preview(); render(); toast(editing.hidden ? 'Hidden from the frame' : 'Back on the frame'); });
+$('#del').addEventListener('click', () => {
+  const b = $('#del');
+  if (!b.classList.contains('armed')) { b.classList.add('armed'); b.textContent = 'Tap again to delete'; setTimeout(disarm, 4000); return; }
+  photos = photos.filter((p) => p !== editing); closeEditor(); toast('Photo deleted · it can be restored from GitHub history');
+});
+
+$('#list').addEventListener('click', (e) => {
+  const t = e.target.closest('button'); if (!t) return;
+  if (t.dataset.open) openEditor(+t.dataset.open);
+  else if (t.dataset.up) move(+t.dataset.up, 'up');
+  else if (t.dataset.down) move(+t.dataset.down, 'down');
+});
+$('#sortBtn').addEventListener('click', () => { photos.sort((a, b) => a.date.localeCompare(b.date)); flashId = null; render(); toast('Sorted oldest to newest'); });
+$('#secs').addEventListener('change', (e) => toast(`Each photo shows for ${e.target.value} seconds`));
+$('#jump').addEventListener('change', (e) => toast(e.target.checked ? 'New photos will show next' : 'New photos wait for their turn'));
+
+// ---- Upload: read EXIF date, shrink to 1600px (re-encoding drops GPS and other metadata) ----
+async function exifDate(file) {
+  try {
+    const v = new DataView(await file.slice(0, 256 * 1024).arrayBuffer());
+    if (v.getUint16(0) !== 0xFFD8) return null;
+    let o = 2;
+    while (o < v.byteLength - 4) {
+      const m = v.getUint16(o), len = v.getUint16(o + 2);
+      if (m === 0xFFE1 && v.getUint32(o + 4) === 0x45786966) {
+        const t = o + 10, le = v.getUint16(t) === 0x4949;
+        const u16 = (p) => v.getUint16(p, le), u32 = (p) => v.getUint32(p, le);
+        const readIfd = (ifd) => { const out = {}; const n = u16(t + ifd); for (let i = 0; i < n; i++) { const e = t + ifd + 2 + i * 12; out[u16(e)] = {count: u32(e + 4), off: u32(e + 8)}; } return out; };
+        const str = (en) => { let s = ''; for (let i = 0; i < 19; i++) s += String.fromCharCode(v.getUint8(t + en.off + i)); return s; };
+        const ifd0 = readIfd(u32(t + 4));
+        const sub = ifd0[0x8769] ? readIfd(ifd0[0x8769].off) : {};
+        const raw = sub[0x9003] ? str(sub[0x9003]) : ifd0[0x0132] ? str(ifd0[0x0132]) : null; // "YYYY:MM:DD HH:MM:SS"
+        const mm = raw && raw.match(/^(\d{4}):(\d\d):(\d\d) (\d\d):(\d\d)/);
+        return mm ? `${mm[1]}-${mm[2]}-${mm[3]}T${mm[4]}:${mm[5]}` : null;
+      }
+      if ((m & 0xFF00) !== 0xFF00) break;
+      o += 2 + len;
+    }
+  } catch (e) {}
+  return null;
+}
+async function shrink(file) {
+  const bmp = await createImageBitmap(file);
+  const s = Math.min(1, 1600 / Math.max(bmp.width, bmp.height));
+  const c = document.createElement('canvas'); c.width = Math.round(bmp.width * s); c.height = Math.round(bmp.height * s);
+  c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+  const blob = await new Promise((r) => c.toBlob(r, 'image/jpeg', 0.85));
+  return {blob, landscape: bmp.width >= bmp.height};
+}
+const kb = (n) => n > 1e6 ? (n / 1e6).toFixed(1) + ' MB' : Math.round(n / 1e3) + ' KB';
+
+async function addFiles(files) {
+  const prog = $('#progress');
+  for (const file of files) {
+    const li = document.createElement('li'); const name = document.createElement('span'); const st = document.createElement('span');
+    name.textContent = file.name; st.textContent = 'Shrinking…'; li.append(name, st); prog.prepend(li);
+    try {
+      const date = await exifDate(file);
+      const {blob, landscape} = await shrink(file);
+      const p = {id: nextId++, src: URL.createObjectURL(blob), landscape, date: date || israelNow(file.lastModified || Date.now()), noExif: !date, loc: '', desc: '', hidden: false};
+      insertByDate(p); flashId = p.id; render();
+      st.className = 'ok'; st.textContent = `${kb(file.size)} → ${kb(blob.size)}${date ? '' : ' · check date'}`;
+    } catch (e) {
+      st.textContent = 'Could not read this photo'; st.style.color = 'var(--red)';
+    }
+  }
+  toast(files.length === 1 ? 'Photo added · tap it to add a caption' : `${files.length} photos added`);
+}
+$('#file').addEventListener('change', (e) => { const f = [...e.target.files]; e.target.value = ''; if (f.length) addFiles(f); });
+const drop = $('#drop');
+['dragenter', 'dragover'].forEach((ev) => drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.add('over'); }));
+['dragleave', 'drop'].forEach((ev) => drop.addEventListener(ev, () => drop.classList.remove('over')));
+drop.addEventListener('drop', (e) => { e.preventDefault(); const f = [...e.dataTransfer.files].filter((x) => x.type.startsWith('image/')); if (f.length) addFiles(f); });
+
+// ---- Background dots, like the portfolio's particles (drawn here, no outside script) ----
+const cv = $('#dots'), cx = cv.getContext('2d');
+const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+let W, H, dots = [];
+function size() { const r = devicePixelRatio || 1; W = innerWidth; H = innerHeight; cv.width = W * r; cv.height = H * r; cx.setTransform(r, 0, 0, r, 0, 0); }
+function seed() { const n = Math.round(33 * (W * H) / (800 * 800)); dots = Array.from({length: Math.min(n, 60)}, () => ({x: Math.random() * W, y: Math.random() * H, r: 1 + Math.random() * 7, a: .08 + Math.random() * .27, vx: (Math.random() - .5) * 1.2, vy: (Math.random() - .5) * 1.2})); }
+function tick() {
+  const dark = matchMedia('(prefers-color-scheme: dark)').matches && document.documentElement.dataset.theme !== 'light' || document.documentElement.dataset.theme === 'dark';
+  const rgb = dark ? '124,192,185' : '45,90,94';
+  cx.clearRect(0, 0, W, H);
+  for (const d of dots) {
+    if (!still) { d.x += d.vx; d.y += d.vy; if (d.x < d.r || d.x > W - d.r) d.vx *= -1; if (d.y < d.r || d.y > H - d.r) d.vy *= -1; }
+    cx.beginPath(); cx.arc(d.x, d.y, d.r, 0, 6.283); cx.fillStyle = `rgba(${rgb},${d.a})`; cx.fill();
+  }
+  if (!still) requestAnimationFrame(tick);
+}
+const ro = new ResizeObserver(() => { size(); if (!dots.length) seed(); if (still) tick(); });
+ro.observe(document.body);
+size(); seed(); tick();
+
+render();
+}
+</script>
+</body>
+</html>
