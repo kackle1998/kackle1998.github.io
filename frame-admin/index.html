@@ -37,6 +37,7 @@ main{padding:28px 0 20px;display:flex;flex-direction:column;gap:22px}
 .btn.ghost:hover{background:var(--teal-btn);color:#fff;box-shadow:none}
 .btn.danger{background:transparent;color:var(--red);border:2px solid currentColor}
 .btn.danger.armed{background:var(--red);color:var(--card)}
+.btn[hidden]{display:none}
 .btn.sm{min-height:44px;padding:6px 14px;font-size:.92em}
 :focus-visible{outline:3px solid var(--teal);outline-offset:2px}
 .notice{background:var(--soft);border-left:0;font-size:.95em}
@@ -90,6 +91,12 @@ dialog::backdrop{background:rgba(14,24,25,.55)}
 .frame .hid{position:absolute;top:10px;left:10px;background:rgba(0,0,0,.7);color:#fff;font-size:.8em;font-weight:600;padding:2px 10px;border-radius:20px}
 .actions{display:flex;flex-wrap:wrap;gap:8px}
 .actions .btn{flex:1 1 auto}
+.map{position:relative;height:240px;border-radius:10px;overflow:hidden;border:1px solid var(--line);background:var(--soft);font-weight:400}
+.map-msg{position:absolute;inset:0;display:grid;place-items:center;padding:12px;text-align:center}
+.pinrow{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.pinrow small{font-weight:400;color:var(--muted)}
+.badge.muted{background:transparent;color:var(--muted);border:1px solid var(--line)}
+.badge svg{vertical-align:-1px;margin-right:3px}
 .warnbox{background:var(--warnbg);color:var(--warn);padding:10px 14px;border-radius:8px;font-size:.9em}
 footer{text-align:center;padding:30px 0;background:var(--card);border-top:2px solid var(--line);color:var(--teal);margin-top:20px;font-size:.92em}
 #toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%) translateY(30px);opacity:0;background:#142223;color:#fff;padding:10px 18px;border-radius:25px;font-weight:600;font-size:.92em;transition:.3s;pointer-events:none;max-width:calc(100vw - 32px);text-align:center}
@@ -116,7 +123,7 @@ footer{text-align:center;padding:30px 0;background:var(--card);border-top:2px so
 
   <section class="card" aria-labelledby="up-h">
     <h2 id="up-h">Add photos</h2>
-    <p class="hint">The date and time come from each photo. Photos are shrunk to 1600px and their GPS data is removed before upload.</p>
+    <p class="hint">The date and time come from each photo. Photos are shrunk to 1600px before upload, and their GPS and other hidden data are removed from the file. Only the map pin is kept, and you can move or remove it.</p>
     <div class="drop" id="drop">
       <label class="btn" for="file">
         <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
@@ -158,6 +165,11 @@ footer{text-align:center;padding:30px 0;background:var(--card);border-top:2px so
     <label class="field">Date and time taken <small>Israel time</small><input type="datetime-local" id="fDate" required></label>
     <label class="field">Location <small>optional</small><input type="text" id="fLoc" maxlength="60" placeholder="e.g. Jaffa Port, Tel Aviv" autocomplete="off"></label>
     <label class="field">Description <small>optional</small><textarea id="fDesc" maxlength="140" placeholder="What's happening here?"></textarea></label>
+    <div class="field" role="group" aria-labelledby="pinLabel">
+      <span id="pinLabel">Map pin <small>tap the map to place it, or drag the pin</small></span>
+      <div class="map" id="map"><p class="map-msg hint" id="mapMsg">Loading map…</p></div>
+      <div class="pinrow"><small id="pinText"></small><button class="btn ghost sm" type="button" id="pinClear">Remove location</button></div>
+    </div>
     <div class="actions">
       <button class="btn" type="submit" id="save">Save</button>
       <button class="btn ghost" type="button" id="hide">Hide</button>
@@ -175,13 +187,13 @@ const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;'
 
 // Sample photos (drawn stand-ins). Dates are local Israel time, "YYYY-MM-DDTHH:MM".
 let photos = [
-  {id:1, bg:'linear-gradient(#5a7d5a,#a9c29a 60%,#6b8a5c)', date:'2026-12-18T11:20', loc:'Ben Gurion Airport', desc:'Landed!', hidden:false},
-  {id:2, bg:'linear-gradient(#2b3a67,#e2876a 55%,#2a3555)', date:'2026-12-19T17:12', loc:'Jaffa Port, Tel Aviv', desc:'Sunset from the old port. Grabbed fresh bread on the walk back.', hidden:false},
+  {id:1, bg:'linear-gradient(#5a7d5a,#a9c29a 60%,#6b8a5c)', date:'2026-12-18T11:20', loc:'Ben Gurion Airport', desc:'Landed!', hidden:false, lat:32.0055, lon:34.8854},
+  {id:2, bg:'linear-gradient(#2b3a67,#e2876a 55%,#2a3555)', date:'2026-12-19T17:12', loc:'Jaffa Port, Tel Aviv', desc:'Sunset from the old port. Grabbed fresh bread on the walk back.', hidden:false, lat:32.0540, lon:34.7500},
   {id:3, bg:'linear-gradient(#e7d7c1,#c79f72)', date:'2026-12-20T13:14', loc:'', desc:'', hidden:false},
-  {id:4, bg:'linear-gradient(#1e3a5f,#4f86b0)', date:'2026-12-20T19:58', loc:'Dead Sea', desc:'Floating!', hidden:false},
+  {id:4, bg:'linear-gradient(#1e3a5f,#4f86b0)', date:'2026-12-20T19:58', loc:'Dead Sea', desc:'Floating!', hidden:false, lat:31.5590, lon:35.4732},
   {id:5, bg:'linear-gradient(#7a8b6a,#c3cfa8)', date:'2026-12-21T08:30', loc:'', desc:'', hidden:true},
   {id:6, bg:'linear-gradient(#3f7fb8,#bcd8e8 55%,#b0703e)', date:'2026-12-21T09:47', loc:'', desc:'', hidden:false},
-  {id:7, bg:'linear-gradient(#d9c3a0,#b39470)', date:'2026-12-23T14:05', loc:'Old City, Jerusalem', desc:'', hidden:false, noExif:true}
+  {id:7, bg:'linear-gradient(#d9c3a0,#b39470)', date:'2026-12-23T14:05', loc:'Old City, Jerusalem', desc:'', hidden:false, noExif:true, lat:31.7767, lon:35.2345}
 ];
 let nextId = 100, editing = null, flashId = null;
 
@@ -195,6 +207,8 @@ function israelNow(ms) { // any timestamp -> Israel wall-clock string
   return `${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}`;
 }
 const bgOf = (p) => p.src ? `url("${p.src}")` : p.bg;
+const round4 = (x) => Math.round(x * 1e4) / 1e4;
+const hasPin = (p) => p.lat != null && p.lon != null;
 
 function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('show'), 2600); }
 
@@ -203,7 +217,8 @@ function render() {
   $('#count').textContent = `${photos.length} photos${photos.length - shown ? ` · ${photos.length - shown} hidden` : ''}`;
   $('#list').innerHTML = photos.map((p, i) => {
     const text = [p.loc, p.desc].filter(Boolean).join(' · ');
-    const badges = (p.hidden ? '<span class="badge">Hidden</span>' : '') + (p.noExif ? '<span class="badge warn">Check date</span>' : '');
+    const badges = (p.hidden ? '<span class="badge">Hidden</span>' : '') + (p.noExif ? '<span class="badge warn">Check date</span>' : '')
+      + (hasPin(p) ? `<span class="badge" title="${p.lat}, ${p.lon}"><svg aria-hidden="true" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>On map</span>` : '<span class="badge muted">No location</span>');
     return `<li class="row${p.hidden ? ' hidden' : ''}${p.id === flashId ? ' flash' : ''}" data-id="${p.id}">
       <button class="thumb" type="button" data-open="${p.id}" style="background-image:${esc(bgOf(p))}" aria-label="Edit photo ${i + 1}"></button>
       <button class="meta" type="button" data-open="${p.id}"><b>${esc(nice(p.date))}</b><span>${text ? esc(text) : 'No caption · date only'}</span>${badges ? `<span class="badges">${badges}</span>` : ''}</button>
@@ -232,9 +247,51 @@ function openEditor(id) {
   $('#fDate').value = editing.date; $('#fLoc').value = editing.loc; $('#fDesc').value = editing.desc;
   $('#dateWarn').hidden = !editing.noExif;
   $('#hide').textContent = editing.hidden ? 'Show on frame' : 'Hide';
+  pin = hasPin(editing) ? {lat: editing.lat, lon: editing.lon} : null;
   disarm(); preview();
   dlg.showModal ? dlg.showModal() : dlg.setAttribute('open', '');
+  showPin(true);
 }
+
+// ---- Map pin in the editor. MapLibre is loaded only when the editor first opens. ----
+// The pin is a draft until Save, like the other fields.
+const MAPLIBRE = 'https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl';
+const ISRAEL = [[34.2, 29.4], [35.9, 33.4]]; // [lon, lat] south-west, north-east
+let pin = null, map = null, marker = null, mapLoading = null;
+function loadMapLibre() {
+  if (mapLoading) return mapLoading;
+  mapLoading = new Promise((ok, fail) => {
+    const css = Object.assign(document.createElement('link'), {rel: 'stylesheet', href: MAPLIBRE + '.css', integrity: 'sha384-MinO0mNliZ3vwppuPOUnGa+iq619pfMhLVUXfC4LHwSCvF9H+6P/KO4Q7qBOYV5V', crossOrigin: 'anonymous'});
+    const js = Object.assign(document.createElement('script'), {src: MAPLIBRE + '.js', integrity: 'sha384-SYKAG6cglRMN0RVvhNeBY0r3FYKNOJtznwA0v7B5Vp9tr31xAHsZC0DqkQ/pZDmj', crossOrigin: 'anonymous'});
+    js.onload = () => ok(window.maplibregl); js.onerror = fail;
+    document.head.append(css, js);
+  }).then((ml) => {
+    map = new ml.Map({container: 'map', style: 'https://tiles.openfreemap.org/styles/liberty', bounds: ISRAEL, fitBoundsOptions: {padding: 16}, attributionControl: {compact: true}, dragRotate: false, pitchWithRotate: false});
+    map.touchZoomRotate.disableRotation();
+    map.addControl(new ml.NavigationControl({showCompass: false}), 'top-right');
+    marker = new ml.Marker({draggable: true, color: '#2d5a5e'});
+    marker.on('dragend', () => { const l = marker.getLngLat(); setPin(l.lat, l.lng); });
+    map.on('click', (e) => setPin(e.lngLat.lat, e.lngLat.lng));
+    $('#mapMsg').remove();
+    return map;
+  }).catch(() => { mapLoading = null; $('#mapMsg').textContent = 'The map could not load. Check the connection and open the photo again.'; });
+  return mapLoading;
+}
+function setPin(lat, lon) {
+  lon = ((lon + 540) % 360) - 180; // wrap if the map was panned around the world
+  pin = {lat: round4(lat), lon: round4(lon)}; showPin(false);
+}
+function showPin(fly) { // update the pin text and marker; fly: also move the view (when the editor opens)
+  $('#pinText').textContent = pin ? `${pin.lat.toFixed(4)}, ${pin.lon.toFixed(4)}` : 'No location · the frame map shows all of Israel';
+  $('#pinClear').hidden = !pin;
+  loadMapLibre().then(() => {
+    if (!map || !editing) return;
+    map.resize();
+    if (pin) { marker.setLngLat([pin.lon, pin.lat]).addTo(map); if (fly) map.jumpTo({center: [pin.lon, pin.lat], zoom: 13}); }
+    else { marker.remove(); if (fly) map.fitBounds(ISRAEL, {padding: 16, animate: false}); }
+  });
+}
+$('#pinClear').addEventListener('click', () => { pin = null; showPin(false); });
 function preview() {
   const f = $('#frame'), loc = $('#fLoc').value.trim(), desc = $('#fDesc').value.trim(), d = $('#fDate').value || editing.date;
   f.style.backgroundImage = bgOf(editing);
@@ -252,6 +309,7 @@ $('#form').addEventListener('submit', (e) => {
   const d = $('#fDate').value;
   if (d && d !== editing.date) { editing.date = d; editing.noExif = false; }
   editing.loc = $('#fLoc').value.trim(); editing.desc = $('#fDesc').value.trim();
+  editing.lat = pin ? pin.lat : null; editing.lon = pin ? pin.lon : null;
   flashId = editing.id; closeEditor(); toast('Saved · demo, nothing uploaded');
 });
 ['#fDate', '#fLoc', '#fDesc'].forEach((s) => $(s).addEventListener('input', preview));
@@ -273,30 +331,51 @@ $('#sortBtn').addEventListener('click', () => { photos.sort((a, b) => a.date.loc
 $('#secs').addEventListener('change', (e) => toast(`Each photo shows for ${e.target.value} seconds`));
 $('#jump').addEventListener('change', (e) => toast(e.target.checked ? 'New photos will show next' : 'New photos wait for their turn'));
 
-// ---- Upload: read EXIF date, shrink to 1600px (re-encoding drops GPS and other metadata) ----
-async function exifDate(file) {
+// ---- Upload: read EXIF date and GPS, then shrink to 1600px (re-encoding drops GPS and all other metadata) ----
+// Returns {date, lat, lon}; any of them null when the photo does not have it.
+async function readExif(file) {
+  const out = {date: null, lat: null, lon: null};
   try {
     const v = new DataView(await file.slice(0, 256 * 1024).arrayBuffer());
-    if (v.getUint16(0) !== 0xFFD8) return null;
+    if (v.getUint16(0) !== 0xFFD8) return out;
     let o = 2;
     while (o < v.byteLength - 4) {
       const m = v.getUint16(o), len = v.getUint16(o + 2);
       if (m === 0xFFE1 && v.getUint32(o + 4) === 0x45786966) {
         const t = o + 10, le = v.getUint16(t) === 0x4949;
         const u16 = (p) => v.getUint16(p, le), u32 = (p) => v.getUint32(p, le);
-        const readIfd = (ifd) => { const out = {}; const n = u16(t + ifd); for (let i = 0; i < n; i++) { const e = t + ifd + 2 + i * 12; out[u16(e)] = {count: u32(e + 4), off: u32(e + 8)}; } return out; };
+        // at: absolute position of the entry's 4-byte value field (short values are stored there inline)
+        const readIfd = (ifd) => { const out = {}; const n = u16(t + ifd); for (let i = 0; i < n; i++) { const e = t + ifd + 2 + i * 12; out[u16(e)] = {count: u32(e + 4), off: u32(e + 8), at: e + 8}; } return out; };
         const str = (en) => { let s = ''; for (let i = 0; i < 19; i++) s += String.fromCharCode(v.getUint8(t + en.off + i)); return s; };
         const ifd0 = readIfd(u32(t + 4));
-        const sub = ifd0[0x8769] ? readIfd(ifd0[0x8769].off) : {};
-        const raw = sub[0x9003] ? str(sub[0x9003]) : ifd0[0x0132] ? str(ifd0[0x0132]) : null; // "YYYY:MM:DD HH:MM:SS"
-        const mm = raw && raw.match(/^(\d{4}):(\d\d):(\d\d) (\d\d):(\d\d)/);
-        return mm ? `${mm[1]}-${mm[2]}-${mm[3]}T${mm[4]}:${mm[5]}` : null;
+        try {
+          const sub = ifd0[0x8769] ? readIfd(ifd0[0x8769].off) : {};
+          const raw = sub[0x9003] ? str(sub[0x9003]) : ifd0[0x0132] ? str(ifd0[0x0132]) : null; // "YYYY:MM:DD HH:MM:SS"
+          const mm = raw && raw.match(/^(\d{4}):(\d\d):(\d\d) (\d\d):(\d\d)/);
+          if (mm) out.date = `${mm[1]}-${mm[2]}-${mm[3]}T${mm[4]}:${mm[5]}`;
+        } catch (e) {}
+        try {
+          const gps = ifd0[0x8825] ? readIfd(ifd0[0x8825].off) : null;
+          // Degrees, minutes, seconds as three RATIONALs (unsigned numerator/denominator pairs)
+          const dms = (en) => { if (!en || en.count < 3) return NaN; let deg = 0; for (let i = 0; i < 3; i++) { const n = u32(t + en.off + i * 8), d = u32(t + en.off + i * 8 + 4); if (!d) return NaN; deg += n / d / 60 ** i; } return deg; };
+          const ref = (en) => en ? String.fromCharCode(v.getUint8(en.at)).toUpperCase() : ''; // 'N'/'S' or 'E'/'W', stored inline
+          if (gps) {
+            let lat = dms(gps[0x0002]), lon = dms(gps[0x0004]);
+            if (ref(gps[0x0001]) === 'S') lat = -lat;
+            if (ref(gps[0x0003]) === 'W') lon = -lon;
+            // Some cameras write 0,0 when they have no fix
+            if (Number.isFinite(lat) && Number.isFinite(lon) && Math.abs(lat) <= 90 && Math.abs(lon) <= 180 && (lat || lon)) {
+              out.lat = round4(lat); out.lon = round4(lon);
+            }
+          }
+        } catch (e) {}
+        return out;
       }
       if ((m & 0xFF00) !== 0xFF00) break;
       o += 2 + len;
     }
   } catch (e) {}
-  return null;
+  return out;
 }
 async function shrink(file) {
   const bmp = await createImageBitmap(file);
@@ -314,11 +393,11 @@ async function addFiles(files) {
     const li = document.createElement('li'); const name = document.createElement('span'); const st = document.createElement('span');
     name.textContent = file.name; st.textContent = 'Shrinking…'; li.append(name, st); prog.prepend(li);
     try {
-      const date = await exifDate(file);
+      const {date, lat, lon} = await readExif(file);
       const {blob, landscape} = await shrink(file);
-      const p = {id: nextId++, src: URL.createObjectURL(blob), landscape, date: date || israelNow(file.lastModified || Date.now()), noExif: !date, loc: '', desc: '', hidden: false};
+      const p = {id: nextId++, src: URL.createObjectURL(blob), landscape, date: date || israelNow(file.lastModified || Date.now()), noExif: !date, loc: '', desc: '', hidden: false, lat, lon};
       insertByDate(p); flashId = p.id; render();
-      st.className = 'ok'; st.textContent = `${kb(file.size)} → ${kb(blob.size)}${date ? '' : ' · check date'}`;
+      st.className = 'ok'; st.textContent = `${kb(file.size)} → ${kb(blob.size)}${lat != null ? ' · pinned on map' : ''}${date ? '' : ' · check date'}`;
     } catch (e) {
       st.textContent = 'Could not read this photo'; st.style.color = 'var(--red)';
     }
