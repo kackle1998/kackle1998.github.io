@@ -34,10 +34,17 @@ kackle1998/kackle1998.github.io).
 - Settings: seconds per photo (default 20), and "show new photos next" (default on).
 
 ## Files
-- `index.html`: working DEMO of the admin page, styled like kyle.fish (Segoe UI, mint
-  #f0f7f4, teal #2d5a5e, ink #142223, white cards with radius 15 and border #d4e8e0, and
-  drifting dots drawn in-page, with no particles.js CDN). Everything is in memory; nothing
-  is uploaded yet.
+- `index.html`: the admin page, styled like kyle.fish (Segoe UI, mint #f0f7f4, teal #2d5a5e,
+  ink #142223, white cards with radius 15 and border #d4e8e0, drifting dots drawn in-page).
+  Strict CSP: scripts only from this site; connects only to api.github.com and
+  tiles.openfreemap.org (the editor map).
+- `admin.js`: all the page's code. Talks to `kackle1998/frame-photos` (branch `main`) with the
+  token from localStorage (`frame.admin.token`). Each change is ONE commit made with the Git
+  Data API (blobs, tree, commit, then a fast-forward ref update); on a 422 (the branch moved)
+  the change is re-applied to the latest captions/settings and retried. Photos are fetched
+  through the API and shown from blob URLs.
+- `vendor/`: MapLibre GL JS 4.7.1 (same files as on the Pi), loaded with SRI when the editor
+  first opens.
 
 ## Pi side (built 2026-12-07)
 - Lives in `pi-frame/` (not in this repo): kept in the owner's OneDrive "Photo Frame" folder and
@@ -60,9 +67,14 @@ kackle1998/kackle1998.github.io).
   `ssh -i ~/.ssh/photo_frame_admin <user>@photo-frame.local` from the owner's PC. No Tailscale (owner's choice).
 - Deploy public key: `pi-frame/keys/frame_photos.pub` (the private key exists only on the card/Pi).
 
+## Status (2026-12-12)
+- `frame-photos` exists (private, branch `main`) with the Pi's read-only deploy key; the Pi syncs from it.
+- Tested end to end from a local copy of the page: upload (EXIF date + GPS read, shrunk, one commit),
+  the Pi pulled it, the slideshow showed it and the map flew to the pin; delete removed it again.
+- The Pi now drives two 1920x1080 monitors (slideshow + map) instead of the 7" screen; see
+  `pi-frame/README.md`. Updates go over SSH with `deploy.ps1` in the OneDrive "Photo Frame"
+  folder, never by moving the SD card.
+
 ## Next steps
-1. Connect the admin page to GitHub: create the private `frame-photos` repo (branch `main`), add a
-   token box, and commit each change through the Contents API (handle sha / conflicts).
-2. Add `pi-frame/keys/frame_photos.pub` to `frame-photos` as a read-only deploy key. Put the real Wi-Fi details in
-   `photo-frame/wifi.txt` on the card, then first boot at home.
-3. Buy a micro-HDMI to HDMI cable (the monitor's included cable only fits a Pi 3).
+1. Push this repo so kyle.fish/frame-admin/ is live, then paste the token once on the phone.
+2. Put the real Wi-Fi details on the Pi before it moves to work (over SSH, not the card).

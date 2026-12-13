@@ -4,6 +4,8 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="robots" content="noindex, nofollow">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data: https://tiles.openfreemap.org; connect-src https://api.github.com https://tiles.openfreemap.org; worker-src blob:; child-src blob:; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
 <title>Photo Frame Admin</title>
 <style>
 /* VOICE: kyle.fish's own: calm, friendly, practical.
@@ -98,6 +100,10 @@ dialog::backdrop{background:rgba(14,24,25,.55)}
 .badge.muted{background:transparent;color:var(--muted);border:1px solid var(--line)}
 .badge svg{vertical-align:-1px;margin-right:3px}
 .warnbox{background:var(--warnbg);color:var(--warn);padding:10px 14px;border-radius:8px;font-size:.9em}
+#app{display:contents}#app[hidden],.card[hidden]{display:none}
+details.hint summary{cursor:pointer;font-weight:600;color:var(--teal)}
+details.hint ol{margin:8px 0 0 20px;display:flex;flex-direction:column;gap:4px}
+.tag.ok{background:var(--teal-btn);color:#fff}.tag.bad{background:var(--warnbg);color:var(--warn)}
 footer{text-align:center;padding:30px 0;background:var(--card);border-top:2px solid var(--line);color:var(--teal);margin-top:20px;font-size:.92em}
 #toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%) translateY(30px);opacity:0;background:#142223;color:#fff;padding:10px 18px;border-radius:25px;font-weight:600;font-size:.92em;transition:.3s;pointer-events:none;max-width:calc(100vw - 32px);text-align:center}
 #toast.show{opacity:1;transform:translateX(-50%)}
@@ -112,14 +118,27 @@ footer{text-align:center;padding:30px 0;background:var(--card);border-top:2px so
   <div class="container">
     <h1>Photo Frame</h1>
     <p class="subtitle">Send photos and captions to the frame at work</p>
-    <div class="pills"><span class="tag" id="count">0 photos</span><span class="tag">Demo mode</span><span class="tag" id="synced">Frame checks every minute</span></div>
+    <div class="pills"><span class="tag" id="count">0 photos</span><span class="tag" id="conn">Not connected</span><span class="tag" id="synced">Frame checks every minute</span></div>
   </div>
 </header>
 
 <main class="container">
-  <section class="card notice" aria-label="About this demo">
-    <p><strong>This is a demo.</strong> Everything works on this page, including picking real photos from your phone, but nothing leaves your browser and changes are gone when you reload. The real version saves each change to your private <strong>frame-photos</strong> repo on GitHub.</p>
+  <section class="card" id="connect" aria-labelledby="con-h" hidden>
+    <h2 id="con-h">Connect to GitHub</h2>
+    <p class="hint">Photos and captions are saved to your private <strong>frame-photos</strong> repo. Paste a GitHub token that can only change that repo. It's kept on this device only.</p>
+    <label class="field" style="margin-top:14px">Token<input type="password" id="token" autocomplete="off" spellcheck="false" placeholder="github_pat_…"></label>
+    <div class="actions" style="margin-top:12px"><button class="btn" id="connectBtn" type="button">Connect</button></div>
+    <p class="warnbox" id="conErr" style="margin-top:12px" hidden></p>
+    <details class="hint" style="margin-top:14px"><summary>How to make the token</summary><ol>
+      <li>On GitHub, open Settings → Developer settings → Personal access tokens → <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">Fine-grained tokens → Generate new token</a>.</li>
+      <li>Name it "Photo frame admin" and pick an expiry (up to a year).</li>
+      <li>Repository access: <b>Only select repositories</b> → <b>frame-photos</b>.</li>
+      <li>Permissions → Repository → <b>Contents: Read and write</b>. Nothing else.</li>
+      <li>Generate, copy the token and paste it above.</li>
+    </ol></details>
   </section>
+
+  <div id="app" hidden>
 
   <section class="card" aria-labelledby="up-h">
     <h2 id="up-h">Add photos</h2>
@@ -137,7 +156,7 @@ footer{text-align:center;padding:30px 0;background:var(--card);border-top:2px so
 
   <section class="card" aria-labelledby="list-h">
     <h2 id="list-h">Play order <button class="btn ghost sm" id="sortBtn" type="button">Sort by date</button></h2>
-    <p class="hint">The frame plays top to bottom, then starts again. New photos slot in by date. Tap a photo to edit its caption.</p>
+    <p class="hint">The frame plays top to bottom, then starts again. New photos slot in by date. Tap a photo to edit its caption. Changes reach the frame within a minute.</p>
     <ol class="list" id="list"></ol>
   </section>
 
@@ -151,7 +170,9 @@ footer{text-align:center;padding:30px 0;background:var(--card);border-top:2px so
         <label class="check"><input type="checkbox" id="jump" checked> Show new photos next, then carry on in order</label>
       </div>
     </div>
+    <p class="hint" style="margin-top:16px">This device is connected to GitHub. <button class="btn ghost sm" id="disconnect" type="button">Disconnect this device</button></p>
   </section>
+  </div>
 </main>
 
 <footer><div class="container"><p>kyle.fish · frame admin</p></div></footer>
@@ -180,258 +201,6 @@ footer{text-align:center;padding:30px 0;background:var(--card);border-top:2px so
 
 <div id="toast" role="status" aria-live="polite"></div>
 
-<script>
-{
-const $ = (s) => document.querySelector(s);
-const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-
-// Sample photos (drawn stand-ins). Dates are local Israel time, "YYYY-MM-DDTHH:MM".
-let photos = [
-  {id:1, bg:'linear-gradient(#5a7d5a,#a9c29a 60%,#6b8a5c)', date:'2026-12-18T11:20', loc:'Ben Gurion Airport', desc:'Landed!', hidden:false, lat:32.0055, lon:34.8854},
-  {id:2, bg:'linear-gradient(#2b3a67,#e2876a 55%,#2a3555)', date:'2026-12-19T17:12', loc:'Jaffa Port, Tel Aviv', desc:'Sunset from the old port. Grabbed fresh bread on the walk back.', hidden:false, lat:32.0540, lon:34.7500},
-  {id:3, bg:'linear-gradient(#e7d7c1,#c79f72)', date:'2026-12-20T13:14', loc:'', desc:'', hidden:false},
-  {id:4, bg:'linear-gradient(#1e3a5f,#4f86b0)', date:'2026-12-20T19:58', loc:'Dead Sea', desc:'Floating!', hidden:false, lat:31.5590, lon:35.4732},
-  {id:5, bg:'linear-gradient(#7a8b6a,#c3cfa8)', date:'2026-12-21T08:30', loc:'', desc:'', hidden:true},
-  {id:6, bg:'linear-gradient(#3f7fb8,#bcd8e8 55%,#b0703e)', date:'2026-12-21T09:47', loc:'', desc:'', hidden:false},
-  {id:7, bg:'linear-gradient(#d9c3a0,#b39470)', date:'2026-12-23T14:05', loc:'Old City, Jerusalem', desc:'', hidden:false, noExif:true, lat:31.7767, lon:35.2345}
-];
-let nextId = 100, editing = null, flashId = null;
-
-const fmt = new Intl.DateTimeFormat('en-US', {weekday:'short', month:'short', day:'numeric', year:'numeric', hour:'numeric', minute:'2-digit'});
-function nice(d) { // d is a wall-clock string, shown exactly as stored
-  const [y,m,day,h,mi] = d.split(/[-T:]/).map(Number);
-  return fmt.format(new Date(y, m-1, day, h, mi)).replace(/, (\d{1,2}:)/, ' · $1').replace(/,(?= \d{4})/, ',');
-}
-function israelNow(ms) { // any timestamp -> Israel wall-clock string
-  const p = Object.fromEntries(new Intl.DateTimeFormat('en-CA', {timeZone:'Asia/Jerusalem', year:'numeric', month:'2-digit', day:'2-digit', hour:'2-digit', minute:'2-digit', hourCycle:'h23'}).formatToParts(new Date(ms)).map((x) => [x.type, x.value]));
-  return `${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}`;
-}
-const bgOf = (p) => p.src ? `url("${p.src}")` : p.bg;
-const round4 = (x) => Math.round(x * 1e4) / 1e4;
-const hasPin = (p) => p.lat != null && p.lon != null;
-
-function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('show'), 2600); }
-
-function render() {
-  const shown = photos.filter((p) => !p.hidden).length;
-  $('#count').textContent = `${photos.length} photos${photos.length - shown ? ` · ${photos.length - shown} hidden` : ''}`;
-  $('#list').innerHTML = photos.map((p, i) => {
-    const text = [p.loc, p.desc].filter(Boolean).join(' · ');
-    const badges = (p.hidden ? '<span class="badge">Hidden</span>' : '') + (p.noExif ? '<span class="badge warn">Check date</span>' : '')
-      + (hasPin(p) ? `<span class="badge" title="${p.lat}, ${p.lon}"><svg aria-hidden="true" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>On map</span>` : '<span class="badge muted">No location</span>');
-    return `<li class="row${p.hidden ? ' hidden' : ''}${p.id === flashId ? ' flash' : ''}" data-id="${p.id}">
-      <button class="thumb" type="button" data-open="${p.id}" style="background-image:${esc(bgOf(p))}" aria-label="Edit photo ${i + 1}"></button>
-      <button class="meta" type="button" data-open="${p.id}"><b>${esc(nice(p.date))}</b><span>${text ? esc(text) : 'No caption · date only'}</span>${badges ? `<span class="badges">${badges}</span>` : ''}</button>
-      <div class="moves">
-        <button class="icon" type="button" data-up="${p.id}" aria-label="Move earlier" ${i === 0 ? 'disabled' : ''}><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 15l6-6 6 6"/></svg></button>
-        <button class="icon" type="button" data-down="${p.id}" aria-label="Move later" ${i === photos.length - 1 ? 'disabled' : ''}><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></button>
-      </div></li>`;
-  }).join('') || '<li class="hint">No photos yet. Add some above.</li>';
-}
-
-function move(id, how) {
-  const i = photos.findIndex((p) => p.id === id); if (i < 0) return;
-  const [p] = photos.splice(i, 1);
-  const to = how === 'up' ? Math.max(0, i - 1) : Math.min(photos.length, i + 1);
-  photos.splice(to, 0, p); flashId = id; render();
-}
-function insertByDate(p) { // before the first photo taken later
-  const i = photos.findIndex((q) => q.date > p.date);
-  photos.splice(i < 0 ? photos.length : i, 0, p);
-}
-
-// ---- Editor ----
-const dlg = $('#dlg');
-function openEditor(id) {
-  editing = photos.find((p) => p.id === id); if (!editing) return;
-  $('#fDate').value = editing.date; $('#fLoc').value = editing.loc; $('#fDesc').value = editing.desc;
-  $('#dateWarn').hidden = !editing.noExif;
-  $('#hide').textContent = editing.hidden ? 'Show on frame' : 'Hide';
-  pin = hasPin(editing) ? {lat: editing.lat, lon: editing.lon} : null;
-  disarm(); preview();
-  dlg.showModal ? dlg.showModal() : dlg.setAttribute('open', '');
-  showPin(true);
-}
-
-// ---- Map pin in the editor. MapLibre is loaded only when the editor first opens. ----
-// The pin is a draft until Save, like the other fields.
-const MAPLIBRE = 'https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl';
-const ISRAEL = [[34.2, 29.4], [35.9, 33.4]]; // [lon, lat] south-west, north-east
-let pin = null, map = null, marker = null, mapLoading = null;
-function loadMapLibre() {
-  if (mapLoading) return mapLoading;
-  mapLoading = new Promise((ok, fail) => {
-    const css = Object.assign(document.createElement('link'), {rel: 'stylesheet', href: MAPLIBRE + '.css', integrity: 'sha384-MinO0mNliZ3vwppuPOUnGa+iq619pfMhLVUXfC4LHwSCvF9H+6P/KO4Q7qBOYV5V', crossOrigin: 'anonymous'});
-    const js = Object.assign(document.createElement('script'), {src: MAPLIBRE + '.js', integrity: 'sha384-SYKAG6cglRMN0RVvhNeBY0r3FYKNOJtznwA0v7B5Vp9tr31xAHsZC0DqkQ/pZDmj', crossOrigin: 'anonymous'});
-    js.onload = () => ok(window.maplibregl); js.onerror = fail;
-    document.head.append(css, js);
-  }).then((ml) => {
-    map = new ml.Map({container: 'map', style: 'https://tiles.openfreemap.org/styles/liberty', bounds: ISRAEL, fitBoundsOptions: {padding: 16}, attributionControl: {compact: true}, dragRotate: false, pitchWithRotate: false});
-    map.touchZoomRotate.disableRotation();
-    map.addControl(new ml.NavigationControl({showCompass: false}), 'top-right');
-    marker = new ml.Marker({draggable: true, color: '#2d5a5e'});
-    marker.on('dragend', () => { const l = marker.getLngLat(); setPin(l.lat, l.lng); });
-    map.on('click', (e) => setPin(e.lngLat.lat, e.lngLat.lng));
-    $('#mapMsg').remove();
-    return map;
-  }).catch(() => { mapLoading = null; $('#mapMsg').textContent = 'The map could not load. Check the connection and open the photo again.'; });
-  return mapLoading;
-}
-function setPin(lat, lon) {
-  lon = ((lon + 540) % 360) - 180; // wrap if the map was panned around the world
-  pin = {lat: round4(lat), lon: round4(lon)}; showPin(false);
-}
-function showPin(fly) { // update the pin text and marker; fly: also move the view (when the editor opens)
-  $('#pinText').textContent = pin ? `${pin.lat.toFixed(4)}, ${pin.lon.toFixed(4)}` : 'No location · the frame map shows all of Israel';
-  $('#pinClear').hidden = !pin;
-  loadMapLibre().then(() => {
-    if (!map || !editing) return;
-    map.resize();
-    if (pin) { marker.setLngLat([pin.lon, pin.lat]).addTo(map); if (fly) map.jumpTo({center: [pin.lon, pin.lat], zoom: 13}); }
-    else { marker.remove(); if (fly) map.fitBounds(ISRAEL, {padding: 16, animate: false}); }
-  });
-}
-$('#pinClear').addEventListener('click', () => { pin = null; showPin(false); });
-function preview() {
-  const f = $('#frame'), loc = $('#fLoc').value.trim(), desc = $('#fDesc').value.trim(), d = $('#fDate').value || editing.date;
-  f.style.backgroundImage = bgOf(editing);
-  const img = editing.src ? `<div class="blur"></div><img src="${esc(editing.src)}" alt="" class="${editing.landscape ? 'fill' : ''}">` : '';
-  const pin = '<svg aria-hidden="true" width="1em" height="1em" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>';
-  f.innerHTML = `${img}<div class="scrim"></div>${editing.hidden ? '<span class="hid">Hidden from frame</span>' : ''}
-    <div class="cap">${desc ? `<p class="d">${esc(desc)}</p>` : ''}<div class="m">${loc ? `<span style="display:flex;align-items:center;gap:.6em">${pin}${esc(loc)}</span><i></i>` : ''}<span>${esc(nice(d))}</span></div></div>`;
-  f.setAttribute('aria-label', `Preview: ${[desc, loc, nice(d)].filter(Boolean).join(', ')}`);
-}
-function closeEditor() { dlg.close ? dlg.close() : dlg.removeAttribute('open'); editing = null; render(); }
-function disarm() { const b = $('#del'); b.classList.remove('armed'); b.textContent = 'Delete'; }
-
-$('#form').addEventListener('submit', (e) => {
-  e.preventDefault(); if (!editing) return;
-  const d = $('#fDate').value;
-  if (d && d !== editing.date) { editing.date = d; editing.noExif = false; }
-  editing.loc = $('#fLoc').value.trim(); editing.desc = $('#fDesc').value.trim();
-  editing.lat = pin ? pin.lat : null; editing.lon = pin ? pin.lon : null;
-  flashId = editing.id; closeEditor(); toast('Saved · demo, nothing uploaded');
-});
-['#fDate', '#fLoc', '#fDesc'].forEach((s) => $(s).addEventListener('input', preview));
-$('#close').addEventListener('click', closeEditor);
-$('#hide').addEventListener('click', () => { editing.hidden = !editing.hidden; $('#hide').textContent = editing.hidden ? 'Show on frame' : 'Hide'; preview(); render(); toast(editing.hidden ? 'Hidden from the frame' : 'Back on the frame'); });
-$('#del').addEventListener('click', () => {
-  const b = $('#del');
-  if (!b.classList.contains('armed')) { b.classList.add('armed'); b.textContent = 'Tap again to delete'; setTimeout(disarm, 4000); return; }
-  photos = photos.filter((p) => p !== editing); closeEditor(); toast('Photo deleted · it can be restored from GitHub history');
-});
-
-$('#list').addEventListener('click', (e) => {
-  const t = e.target.closest('button'); if (!t) return;
-  if (t.dataset.open) openEditor(+t.dataset.open);
-  else if (t.dataset.up) move(+t.dataset.up, 'up');
-  else if (t.dataset.down) move(+t.dataset.down, 'down');
-});
-$('#sortBtn').addEventListener('click', () => { photos.sort((a, b) => a.date.localeCompare(b.date)); flashId = null; render(); toast('Sorted oldest to newest'); });
-$('#secs').addEventListener('change', (e) => toast(`Each photo shows for ${e.target.value} seconds`));
-$('#jump').addEventListener('change', (e) => toast(e.target.checked ? 'New photos will show next' : 'New photos wait for their turn'));
-
-// ---- Upload: read EXIF date and GPS, then shrink to 1600px (re-encoding drops GPS and all other metadata) ----
-// Returns {date, lat, lon}; any of them null when the photo does not have it.
-async function readExif(file) {
-  const out = {date: null, lat: null, lon: null};
-  try {
-    const v = new DataView(await file.slice(0, 256 * 1024).arrayBuffer());
-    if (v.getUint16(0) !== 0xFFD8) return out;
-    let o = 2;
-    while (o < v.byteLength - 4) {
-      const m = v.getUint16(o), len = v.getUint16(o + 2);
-      if (m === 0xFFE1 && v.getUint32(o + 4) === 0x45786966) {
-        const t = o + 10, le = v.getUint16(t) === 0x4949;
-        const u16 = (p) => v.getUint16(p, le), u32 = (p) => v.getUint32(p, le);
-        // at: absolute position of the entry's 4-byte value field (short values are stored there inline)
-        const readIfd = (ifd) => { const out = {}; const n = u16(t + ifd); for (let i = 0; i < n; i++) { const e = t + ifd + 2 + i * 12; out[u16(e)] = {count: u32(e + 4), off: u32(e + 8), at: e + 8}; } return out; };
-        const str = (en) => { let s = ''; for (let i = 0; i < 19; i++) s += String.fromCharCode(v.getUint8(t + en.off + i)); return s; };
-        const ifd0 = readIfd(u32(t + 4));
-        try {
-          const sub = ifd0[0x8769] ? readIfd(ifd0[0x8769].off) : {};
-          const raw = sub[0x9003] ? str(sub[0x9003]) : ifd0[0x0132] ? str(ifd0[0x0132]) : null; // "YYYY:MM:DD HH:MM:SS"
-          const mm = raw && raw.match(/^(\d{4}):(\d\d):(\d\d) (\d\d):(\d\d)/);
-          if (mm) out.date = `${mm[1]}-${mm[2]}-${mm[3]}T${mm[4]}:${mm[5]}`;
-        } catch (e) {}
-        try {
-          const gps = ifd0[0x8825] ? readIfd(ifd0[0x8825].off) : null;
-          // Degrees, minutes, seconds as three RATIONALs (unsigned numerator/denominator pairs)
-          const dms = (en) => { if (!en || en.count < 3) return NaN; let deg = 0; for (let i = 0; i < 3; i++) { const n = u32(t + en.off + i * 8), d = u32(t + en.off + i * 8 + 4); if (!d) return NaN; deg += n / d / 60 ** i; } return deg; };
-          const ref = (en) => en ? String.fromCharCode(v.getUint8(en.at)).toUpperCase() : ''; // 'N'/'S' or 'E'/'W', stored inline
-          if (gps) {
-            let lat = dms(gps[0x0002]), lon = dms(gps[0x0004]);
-            if (ref(gps[0x0001]) === 'S') lat = -lat;
-            if (ref(gps[0x0003]) === 'W') lon = -lon;
-            // Some cameras write 0,0 when they have no fix
-            if (Number.isFinite(lat) && Number.isFinite(lon) && Math.abs(lat) <= 90 && Math.abs(lon) <= 180 && (lat || lon)) {
-              out.lat = round4(lat); out.lon = round4(lon);
-            }
-          }
-        } catch (e) {}
-        return out;
-      }
-      if ((m & 0xFF00) !== 0xFF00) break;
-      o += 2 + len;
-    }
-  } catch (e) {}
-  return out;
-}
-async function shrink(file) {
-  const bmp = await createImageBitmap(file);
-  const s = Math.min(1, 1600 / Math.max(bmp.width, bmp.height));
-  const c = document.createElement('canvas'); c.width = Math.round(bmp.width * s); c.height = Math.round(bmp.height * s);
-  c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
-  const blob = await new Promise((r) => c.toBlob(r, 'image/jpeg', 0.85));
-  return {blob, landscape: bmp.width >= bmp.height};
-}
-const kb = (n) => n > 1e6 ? (n / 1e6).toFixed(1) + ' MB' : Math.round(n / 1e3) + ' KB';
-
-async function addFiles(files) {
-  const prog = $('#progress');
-  for (const file of files) {
-    const li = document.createElement('li'); const name = document.createElement('span'); const st = document.createElement('span');
-    name.textContent = file.name; st.textContent = 'Shrinking…'; li.append(name, st); prog.prepend(li);
-    try {
-      const {date, lat, lon} = await readExif(file);
-      const {blob, landscape} = await shrink(file);
-      const p = {id: nextId++, src: URL.createObjectURL(blob), landscape, date: date || israelNow(file.lastModified || Date.now()), noExif: !date, loc: '', desc: '', hidden: false, lat, lon};
-      insertByDate(p); flashId = p.id; render();
-      st.className = 'ok'; st.textContent = `${kb(file.size)} → ${kb(blob.size)}${lat != null ? ' · pinned on map' : ''}${date ? '' : ' · check date'}`;
-    } catch (e) {
-      st.textContent = 'Could not read this photo'; st.style.color = 'var(--red)';
-    }
-  }
-  toast(files.length === 1 ? 'Photo added · tap it to add a caption' : `${files.length} photos added`);
-}
-$('#file').addEventListener('change', (e) => { const f = [...e.target.files]; e.target.value = ''; if (f.length) addFiles(f); });
-const drop = $('#drop');
-['dragenter', 'dragover'].forEach((ev) => drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.add('over'); }));
-['dragleave', 'drop'].forEach((ev) => drop.addEventListener(ev, () => drop.classList.remove('over')));
-drop.addEventListener('drop', (e) => { e.preventDefault(); const f = [...e.dataTransfer.files].filter((x) => x.type.startsWith('image/')); if (f.length) addFiles(f); });
-
-// ---- Background dots, like the portfolio's particles (drawn here, no outside script) ----
-const cv = $('#dots'), cx = cv.getContext('2d');
-const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-let W, H, dots = [];
-function size() { const r = devicePixelRatio || 1; W = innerWidth; H = innerHeight; cv.width = W * r; cv.height = H * r; cx.setTransform(r, 0, 0, r, 0, 0); }
-function seed() { const n = Math.round(33 * (W * H) / (800 * 800)); dots = Array.from({length: Math.min(n, 60)}, () => ({x: Math.random() * W, y: Math.random() * H, r: 1 + Math.random() * 7, a: .08 + Math.random() * .27, vx: (Math.random() - .5) * 1.2, vy: (Math.random() - .5) * 1.2})); }
-function tick() {
-  const dark = matchMedia('(prefers-color-scheme: dark)').matches && document.documentElement.dataset.theme !== 'light' || document.documentElement.dataset.theme === 'dark';
-  const rgb = dark ? '124,192,185' : '45,90,94';
-  cx.clearRect(0, 0, W, H);
-  for (const d of dots) {
-    if (!still) { d.x += d.vx; d.y += d.vy; if (d.x < d.r || d.x > W - d.r) d.vx *= -1; if (d.y < d.r || d.y > H - d.r) d.vy *= -1; }
-    cx.beginPath(); cx.arc(d.x, d.y, d.r, 0, 6.283); cx.fillStyle = `rgba(${rgb},${d.a})`; cx.fill();
-  }
-  if (!still) requestAnimationFrame(tick);
-}
-const ro = new ResizeObserver(() => { size(); if (!dots.length) seed(); if (still) tick(); });
-ro.observe(document.body);
-size(); seed(); tick();
-
-render();
-}
-</script>
+<script src="admin.js"></script>
 </body>
 </html>
