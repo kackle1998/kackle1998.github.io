@@ -50,8 +50,9 @@ main{padding:28px 0 20px;display:flex;flex-direction:column;gap:22px}
 .drop .btn{font-size:1.05em;padding:12px 26px}
 .drop p{margin-top:10px}
 #progress{list-style:none;margin-top:12px;display:flex;flex-direction:column;gap:6px;font-size:.92em}
-#progress li{display:flex;justify-content:space-between;gap:10px;padding:6px 12px;border-radius:8px;background:var(--soft)}
-#progress .ok{color:var(--teal);font-weight:600;white-space:nowrap}
+#progress li{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;padding:6px 12px;border-radius:8px;background:var(--soft)}
+#progress .ok{color:var(--teal);font-weight:600}
+#progress .nopin{flex-basis:100%;display:flex;align-items:center;justify-content:space-between;gap:8px}#progress .warn{color:var(--warn);font-weight:600}
 .list{list-style:none;margin-top:14px;display:flex;flex-direction:column;gap:8px}
 .row{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:center;padding:8px;border-radius:12px;background:var(--soft);border:1px solid transparent}
 .row.hidden .thumb{opacity:.45}
@@ -152,6 +153,7 @@ footer{text-align:center;padding:30px 0;background:var(--card);border-top:2px so
       <p class="hint">or drop them here · you can add captions afterwards</p>
     </div>
     <ul id="progress" aria-live="polite"></ul>
+    <div class="warnbox" id="noGps" style="margin-top:12px" hidden><b></b>, so the frame's map will show all of Israel instead of a pin. Phones often remove the location when a photo is chosen from the Photos or Gallery picker. Choosing it from <b>Files</b> (or Browse, then DCIM › Camera) usually keeps it. You can also tap <b>Add pin</b> and drop a pin on the map.</div>
   </section>
 
   <section class="card" aria-labelledby="list-h">
@@ -201,6 +203,6 @@ footer{text-align:center;padding:30px 0;background:var(--card);border-top:2px so
 
 <div id="toast" role="status" aria-live="polite"></div>
 
-<script src="admin.js"></script>
+<script src="admin.js?v=3"></script>
 </body>
 </html>

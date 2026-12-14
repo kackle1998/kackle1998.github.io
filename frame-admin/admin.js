@@ -372,8 +372,9 @@ function newId(date) { // e.g. 20261219-1712-a1b2: sortable, unique, never reuse
 }
 
 async function addFiles(files) {
-  const prog = $('#progress');
-  let ok = 0;
+  const prog = $('#progress'), note = $('#noGps');
+  let ok = 0, noPin = 0;
+  note.hidden = true;
   for (const file of files) {
     const li = document.createElement('li'); const name = document.createElement('span'); const st = document.createElement('span');
     name.textContent = file.name; st.textContent = 'Shrinking…'; li.append(name, st); prog.prepend(li);
@@ -389,11 +390,23 @@ async function addFiles(files) {
       if (!photos.some((q) => q.id === id)) throw new Error('not saved');
       flashId = id; render(); ok++;
       st.className = 'ok'; st.textContent = `${kb(file.size)} → ${kb(blob.size)}${lat != null ? ' · pinned on map' : ''}${date ? '' : ' · check date'}`;
+      if (lat == null) { // the phone removed the location, or the camera never saved one
+        noPin++;
+        const w = document.createElement('span'); w.className = 'warn'; w.textContent = 'No location';
+        const b = document.createElement('button'); b.type = 'button'; b.className = 'btn ghost sm'; b.textContent = 'Add pin';
+        b.addEventListener('click', () => openEditor(id));
+        const row = document.createElement('div'); row.className = 'nopin'; row.append(w, b); li.append(row);
+      }
     } catch (e) {
       st.textContent = 'Could not upload this photo'; st.style.color = 'var(--red)';
     }
   }
-  if (ok) toast(ok === 1 ? 'Photo added · tap it to add a caption' : `${ok} photos added`);
+  if (noPin) {
+    note.querySelector('b').textContent = noPin === 1 ? 'This photo has no location' : `${noPin} photos have no location`;
+    note.hidden = false;
+  }
+  if (ok) toast(noPin ? (ok === 1 ? 'Photo added · no location, tap Add pin' : `${ok} photos added · ${noPin} without a location`)
+    : ok === 1 ? 'Photo added · tap it to add a caption' : `${ok} photos added`);
 }
 $('#file').addEventListener('change', (e) => { const f = [...e.target.files]; e.target.value = ''; if (f.length) addFiles(f); });
 const drop = $('#drop');
